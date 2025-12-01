@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>關帝靈籤</title>
+    <style>
+        :root {
+            --temple-red: #8B0000;
+            --temple-gold: #FFD700;
+            --paper-bg: #FDF5E6;
+            --text-ink: #2c3e50;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: "Kaiti TC", "楷體", "STKaiti", serif;
+            background-color: transparent;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+            overflow-x: hidden; /* 防止橫向捲軸 */
+        }
+
+        /* 響應式容器核心 
+           支援 200px ~ 600px 寬度自動縮放
+        */
+        .widget-container {
+            width: 100%;
+            max-width: 600px; /* 最大支援寬度 */
+            min-width: 180px; /* 最小支援寬度 */
+            background-color: #fff;
+            border: 3px solid var(--temple-red);
+            border-radius: 12px;
+            box-sizing: border-box;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding-bottom: 20px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+            transition: all 0.3s ease;
+        }
+
+        /* 屋頂裝飾 */
+        .roof {
+            width: 100%;
+            height: 30px;
+            background-color: var(--temple-red);
+            border-bottom: 4px solid var(--temple-gold);
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: var(--temple-gold);
+            font-size: 1rem;
+            font-weight: bold;
+            letter-spacing: 4px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        /* 籤筒容器 - 預設尺寸 (小) */
+        .bucket-container {
+            position: relative;
+            width: 90px;
+            height: 130px;
+            cursor: pointer;
+            transition: transform 0.1s;
+            margin-top: 10px;
+            flex-shrink: 0;
+        }
+
+        /* 籤筒本體 */
+        .bucket {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, #8B4513 0%, #A0522D 50%, #8B4513 100%);
+            border-radius: 8px 8px 30px 30px;
+            border: 3px solid #5c3008;
+            position: relative;
+            z-index: 2;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: inset 0 0 15px rgba(0,0,0,0.4), 0 5px 15px rgba(0,0,0,0.3);
+        }
+
+        .bucket::after {
+            content: "求籤";
+            color: var(--temple-gold);
+            background-color: var(--temple-red);
+            padding: 8px 5px;
+            border-radius: 4px;
+            writing-mode: vertical-lr;
+            font-size: 1.5rem;
+            letter-spacing: 5px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+            border: 1px solid #ffd700;
+            font-weight: bold;
+        }
+
+        /* 籤支裝飾 */
+        .sticks-top {
+            position: absolute;
+            top: -15px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 70%;
+            height: 20px;
+            z-index: 1;
+        }
+        
+        .stick-deco {
+            width: 8px;
+            height: 40px;
+            background-color: #DEB887;
+            position: absolute;
+            border-radius: 4px 4px 0 0;
+            border: 1px solid #8B4513;
+        }
+
+        /* 提示文字 - 使用 clamp 讓字體隨寬度微調 */
+        .hint-text {
+            font-size: clamp(0.9rem, 2.5vw, 1.2rem);
+            color: #555;
+            margin-top: 30px;
+            text-align: center;
+            line-height: 1.6;
+            font-weight: bold;
+        }
+
+        .loading-text {
+            position: absolute;
+            top: 60%;
+            font-size: 1rem;
+            color: var(--temple-red);
+            font-weight: bold;
+            background: rgba(255,255,255,0.9);
+            padding: 5px 15px;
+            border-radius: 20px;
+            display: none;
+            z-index: 5;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        
+        .loading-show { display: block; }
+
+        /* 搖晃動畫 */
+        @keyframes shake {
+            0% { transform: rotate(0deg); }
+            20% { transform: rotate(8deg); }
+            40% { transform: rotate(-8deg); }
+            60% { transform: rotate(6deg); }
+            80% { transform: rotate(-6deg); }
+            100% { transform: rotate(0deg); }
+        }
+
+        .shaking { animation: shake 0.4s infinite; }
+
+        /* --- 彈窗設計 --- */
+        .result-modal {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.7);
+            z-index: 10;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            opacity: 0;
+            transition: opacity 0.3s;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .result-modal.show { opacity: 1; }
+
+        .paper {
+            width: 100%;
+            max-width: 350px; /* 在大螢幕上限制寬度，避免太寬難讀 */
+            max-height: 95%;
+            background-color: var(--paper-bg);
+            border: 4px double var(--temple-red);
+            padding: 20px;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            position: relative;
+            box-shadow: 0 0 25px rgba(255, 215, 0, 0.4);
+            overflow-y: auto;
+            border-radius: 4px;
+        }
+
+        /* 美化捲軸 */
+        .paper::-webkit-scrollbar { width: 6px; }
+        .paper::-webkit-scrollbar-thumb { background: rgba(139, 0, 0, 0.5); border-radius: 3px; }
+
+        .paper h3 {
+            color: var(--temple-red);
+            margin: 0 0 10px 0;
+            font-size: 1.4rem;
+            border-bottom: 2px solid #ddd;
+            width: 100%;
+            padding-bottom: 8px;
+        }
+
+        .poem-type {
+            font-weight: bold;
+            font-size: 1.5rem;
+            margin: 10px 0;
+            color: #fff;
+            background-color: var(--temple-red);
+            padding: 4px 15px;
+            border-radius: 50px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .poem-content {
+            font-size: 1.3rem;
+            line-height: 1.6;
+            color: var(--text-ink);
+            margin: 15px 0;
+            font-weight: bold;
+            white-space: pre-wrap;
+            border-left: 4px solid var(--temple-red);
+            padding-left: 15px;
+            text-align: left;
+            width: 100%; /* 確保對齊 */
+            background: rgba(0,0,0,0.03);
+            padding: 10px;
+            border-radius: 0 8px 8px 0;
+        }
+
+        .poem-explain {
+            font-size: 1rem;
+            color: #444;
+            text-align: justify;
+            margin-top: 10px;
+            border-top: 1px dashed #999;
+            padding-top: 15px;
+            width: 100%;
+            line-height: 1.5;
+        }
+
+        .close-btn {
+            margin-top: 20px;
+            background-color: var(--temple-red);
+            color: white;
+            border: none;
+            padding: 10px 30px;
+            border-radius: 30px;
+            cursor: pointer;
+            font-size: 1.1rem;
+            font-weight: bold;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+            transition: background 0.2s;
+        }
+        
+        .close-btn:hover { background-color: #a00000; }
+
+        /* === 寬螢幕適配 (Media Queries) === 
+           當寬度大於 350px 時，放大元件 
+        */
+        @media (min-width: 350px) {
+            .bucket-container {
+                width: 120px;
+                height: 170px;
+            }
+            .bucket::after {
+                font-size: 1.8rem;
+                padding: 10px 8px;
+            }
+            .roof {
+                height: 40px;
+                font-size: 1.2rem;
+            }
+            .stick-deco {
+                width: 10px;
+                height: 50px;
+            }
+        }
+
+        /* 當寬度大於 500px 時，更寬鬆的版面 */
+        @media (min-width: 500px) {
+            .widget-container {
+                padding-bottom: 30px;
+            }
+            .hint-text {
+                font-size: 1.3rem;
+                margin-top: 40px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="widget-container">
+    <div class="roof">關帝靈籤</div>
+    
+    <div class="bucket-container" id="bucket" onclick="startDrawing()">
+        <div class="sticks-top">
+            <div class="stick-deco" style="left: 20%; transform: rotate(-10deg);"></div>
+            <div class="stick-deco" style="left: 40%; top: -8px;"></div>
+            <div class="stick-deco" style="left: 60%; transform: rotate(10deg);"></div>
+            <div class="stick-deco" style="left: 30%; top: 2px; transform: rotate(5deg);"></div>
+        </div>
+        <div class="bucket"></div>
+    </div>
+
+    <div class="loading-text" id="loadingText">誠心祈求中...</div>
+
+    <div class="hint-text">
+        誠心默念<br>
+        姓名、生辰、問題<br>
+        <span style="font-size:0.8em; color:#999; display:block; margin-top:5px;">(點擊籤筒開始)</span>
+    </div>
+
+    <div class="result-modal" id="resultModal">
+        <div class="paper">
+            <h3 id="resTitle">籤號</h3>
+            <div class="poem-type" id="resType">吉凶</div>
+            <div class="poem-content" id="resPoem">詩句載入中...</div>
+            <div class="poem-explain" id="resExplain">解說載入中...</div>
+            <button class="close-btn" onclick="closeModal()">謝恩收下</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 完整的100首關帝靈籤資料庫 (壓縮格式)
+    const fortunesData = [
+        {i:1, t:"大吉", p:"巍巍獨步向雲間\n玉殿千官第一班\n富貴榮華天付汝\n福如東海壽如山", e:"功名有，福祿全。訟得理，病即痊。\n【解】雲端獨步，象徵高昇。此籤大吉，謀望通達。"},
+        {i:2, t:"中平", p:"盈虛消息總天時\n自此後學男兒漢\n幾許家君欲擬議\n且將心事許男兒", e:"事可謀，病則醫。宜守舊，難作為。\n【解】時運未至，不宜妄動。先充實自己，等待時機。"},
+        {i:3, t:"下下", p:"衣食自然生處有\n勸君不用苦勞心\n但能孝悌存忠信\n福祿來成禍不侵", e:"問名利，守份宜。訟莫興，病可醫。\n【解】命裡有時終須有，強求無益。多行善事可保平安。"},
+        {i:4, t:"下下", p:"去年今日此門中\n人面桃花相映紅\n人面不知何處去\n桃花依舊笑春風", e:"孕生女，婚不成。訟虧本，病難癒。\n【解】景物依舊，人事全非。懷舊空吟，眼前錯過。"},
+        {i:5, t:"中吉", p:"子有三般不自由\n門庭蕭索冷如秋\n若逢牛鼠交承日\n萬事回春不用憂", e:"財祿遲，名未通。牛鼠日，事亨通。\n【解】目前困頓，但在子丑年月日後，運勢將會好轉。"},
+        {i:6, t:"中平", p:"何勞鼓瑟更吹笙\n寸步如登萬里程\n彼此懷疑不相信\n休將私意憶濃情", e:"功名無，財祿散。病難癒，婚難成。\n【解】彼此猜忌，徒勞無功。若無互信，萬事難成。"},
+        {i:7, t:"大吉", p:"仙風道骨本天生\n又遇仙宗為主盟\n指日丹成謝巖谷\n一朝引領向天庭", e:"圖名遂，求財豐。訟得理，病不凶。\n【解】貴人相助，飛黃騰達。天資聰穎加上際遇，必成大器。"},
+        {i:8, t:"上吉", p:"年來耕稼苦無收\n今歲田疇定有秋\n況是太平無事日\n私家倉廩應豐球", e:"工求利，病漸安。訟中吉，孕生男。\n【解】否極泰來，過去的辛苦將在今年得到豐收回報。"},
+        {i:9, t:"大吉", p:"望渠消息向長安\n常把菱花仔細看\n見說文書將入境\n今朝喜色上眉端", e:"名大貴，財利宜。訟得理，病漸醫。\n【解】期待已久的好消息即將到來，喜上眉梢之兆。"},
+        {i:10, t:"中平", p:"檎名問利在中央\n家宅且寧大吉昌\n更有一言相囑付\n嬰兒好事只家堂", e:"名難成，利未通。婚難合，孕生男。\n【解】守成為上，不宜遠行。安分守己，家宅平安。"},
+        {i:11, t:"下下", p:"今年好事一番新\n富貴榮華萃汝身\n誰道機關難料處\n到頭獨立浦江濱", e:"命運乖，多反覆。防後禍，避是非。\n【解】表面風光，實則暗藏危機。勿被眼前利益沖昏頭。"},
+        {i:12, t:"中吉", p:"營為期望在春前\n誰道今朝物色鮮\n直遇清江貴公子\n一生活計始安全", e:"求財遲，名未通。遇貴人，萬事通。\n【解】早春謀望難成，需待貴人出現（清江公子），方能安穩。"},
+        {i:13, t:"中平", p:"君今庚甲未亨通\n且向江頭作釣翁\n玉兔重生應發跡\n萬人頭上逞英雄", e:"時未至，且隱忍。卯年月，方大通。\n【解】時運未到，暫時隱忍。待兔年或卯月日，方可出頭。"},
+        {i:14, t:"下下", p:"一見佳人便喜歡\n誰知去後有多般\n人情冷暖君休訝\n歷涉應知行路難", e:"婚未合，訟未決。名利無，病凶險。\n【解】切莫以貌取人，世態炎涼，需親身經歷才知艱難。"},
+        {i:15, t:"中平", p:"兩家門戶各相當\n不是姻緣莫較量\n直待春風好消息\n卻調琴瑟向蘭房", e:"婚未合，訟宜解。利平平，病且醫。\n【解】強求無益，凡事講究緣分。等待時機成熟，自然水到渠成。"},
+        {i:16, t:"大吉", p:"官事悠悠難辨明\n不如息了且歸耕\n旁人煽惑君休信\n此事當謀親弟兄", e:"訟莫爭，名利平。聽弟兄，免災星。\n【解】官司糾紛難解，不如退讓。勿信外人，多與親信商量。"},
+        {i:17, t:"中吉", p:"田園價貫好商量\n事到公庭彼此傷\n縱使機關圖得勝\n定為後世子孫殃", e:"事虧心，莫強求。宜守分，免煩憂。\n【解】以和為貴，爭訟雙輸。即使贏了，也損陰德。"},
+        {i:18, t:"下下", p:"知君指畔有神仙\n日日修行道未全\n爭奈燈光風裡暗\n挑燈欲火也徒然", e:"名未遂，財未通。病難癒，婚難成。\n【解】心術不正，修行未到家。如風中之燭，隨時可能熄滅。"},
+        {i:19, t:"上吉", p:"家有愁事未暫開\n剛宜進財且退財\n更有佳人微露笑\n雲中龍虎向庭階", e:"婚可合，財亦有。病可醫，訟得理。\n【解】先憂後喜，否極泰來。將有貴人或喜事臨門。"},
+        {i:20, t:"下下", p:"根深枝葉豈無功\n名利成時待歲豐\n只恐遭風並遇雨\n未秋先落盡成空", e:"名難成，利未就。婚不合，病難癒。\n【解】基礎雖好，但運勢乖舛。恐有意外打擊，導致功虧一簣。"},
+        {i:21, t:"中吉", p:"求名居祿世人難\n跨鶴乘鸞入遠山\n若是帝城連甲第\n一生只在兩三間", e:"名利有，晚方成。訟宜解，病早醫。\n【解】功名利祿求之不易。若能知足常樂，便是神仙。"},
+        {i:22, t:"上吉", p:"明月松間照\n清泉石上流\n東風多情意\n久為客中留", e:"名利有，晚成名。訟得理，病漸癒。\n【解】清閒自在，心境高雅。雖是客地，卻有貴人相留。"},
+        {i:23, t:"下下", p:"花開花謝在春風\n貴賤窮通百歲中\n羨子榮華今已矣\n到頭萬事總成空", e:"名與利，似夢中。婚難合，病憂凶。\n【解】榮華富貴如過眼雲煙。花開花落，一切終將歸於平淡。"},
+        {i:24, t:"中平", p:"一朝無事忽遭官\n也是門衰墳未安\n改換陰陽移禍福\n勸君莫作等閒看", e:"訟有憂，病未癒。財祿散，名未通。\n【解】無端惹禍，可能與風水或陰德有關。需積德改運。"},
+        {i:25, t:"中平", p:"寅午戌年多阻滯\n亥子丑月漸亨嘉\n更逢玉兔金雞會\n枯木逢春自放花", e:"運未通，待時至。兔雞年，大吉利。\n【解】目前運勢受阻。待到特定年份或月份，方能轉運。"},
+        {i:26, t:"中吉", p:"年來豐歉皆天數\n自是今年旱較多\n與子欲挽西江水\n難救造化沒奈何", e:"名利難，婚未合。病難癒，訟虧本。\n【解】天災難測，人力難違。順應天命，強求無益。"},
+        {i:27, t:"中平", p:"世間萬物各有主\n一粒一毫君莫取\n英雄豪傑自天生\n也須步步循規矩", e:"訟莫興，財莫貪。名利有，待時來。\n【解】安分守己，莫貪不義之財。循序漸進，終有成大器之日。"},
+        {i:28, t:"上吉", p:"公侯將相本無種\n好把勤勞契上天\n人事盡從天理見\n才高豈得困林泉", e:"名顯達，財利通。訟得理，病即癒。\n【解】王侯將相無種，全靠後天努力。勤奮上進，上天必不負你。"},
+        {i:29, t:"上吉", p:"祖宗積德幾多年\n源遠流長慶自然\n若更操修無倦已\n天須還汝舊青氈", e:"名利有，後必昌。訟得理，病即癒。\n【解】祖德流芳，福澤綿長。若能持續修身養性，必能恢復家聲。"},
+        {i:30, t:"中吉", p:"奉公謹守莫欺心\n自有亨通吉利臨\n目下營求且休矣\n秋期與子定佳音", e:"名利遲，晚方成。訟宜解，病漸癒。\n【解】做事公正，切莫欺心。目前暫緩營求，秋天會有好消息。"},
+        {i:31, t:"中吉", p:"秋冬作事只尋常\n春色臨門大吉昌\n千里音書春後到\n一場好事喜洋洋", e:"名利有，待春來。婚可合，病漸癒。\n【解】秋冬運勢平平。待到春天，喜事臨門，好消息將至。"},
+        {i:32, t:"下下", p:"勞心勞力未成功\n直待花開一場空\n兩隻黃鸝鳴翠柳\n一行白鷺上青天", e:"名難成，利未通。婚難合，病憂凶。\n【解】費盡心力，終究成空。雖有美景，卻是可望不可及。"},
+        {i:33, t:"中平", p:"不分南北與西東\n眼底昏昏耳似聾\n熟讀黃庭經一卷\n不論貴賤與窮通", e:"名利無，訟莫爭。病難癒，婚難成。\n【解】是非不分，昏聵不明。宜靜心修身，勿問世事。"},
+        {i:34, t:"中吉", p:"春夏才過秋又冬\n紛紛謀慮攪心胸\n貴人垂手來相援\n休把私心情意濃", e:"名利有，待貴人。訟宜解，病漸癒。\n【解】一年四季忙碌操心。幸有貴人相助，切莫自私自利。"},
+        {i:35, t:"下下", p:"一山如畫對清江\n門裏團圓事事雙\n誰料半途分折去\n空幃無語對銀缸", e:"名利無，婚未合。病憂凶，訟虧本。\n【解】美好景象瞬間破滅。好花不常開，好景不常在。"},
+        {i:36, t:"上吉", p:"功名富貴自能為\n偶著仙鞭莫問伊\n萬里鵬程君有分\n吳山頂上好鑽龜", e:"名顯達，財利通。訟得理，病即癒。\n【解】前程遠大，不可限量。只要努力，必能獨占鰲頭。"},
+        {i:37, t:"中平", p:"焚香來告復何辭\n善惡平分汝自知\n屏卻昧公心裡事\n出門無礙是通時", e:"訟莫爭，病早醫。名利有，待時至。\n【解】善惡到頭終有報。若能去私心、存天理，出門辦事自然順利。"},
+        {i:38, t:"下下", p:"蛩吟唧唧守孤幃\n千里懸懸望信歸\n等得榮華身已老\n不堪綿繡換粗衣", e:"名難成，利未就。婚不合，病難癒。\n【解】孤苦無依，等待成空。即使晚年得志，也無福消受。"},
+        {i:39, t:"下下", p:"北山門外好安居\n若問終時慎厥初\n堪笑包藏許多事\n鱗鴻雖便莫修書", e:"名難成，利未通。婚不合，病憂凶。\n【解】慎始敬終。心口不一，隱瞞事實，終將招致失敗。"},
+        {i:40, t:"上吉", p:"新來換得好規模\n何用隨他步與趨\n只聽耳邊消息到\n崎嶇歷盡見亨渠", e:"名顯達，財利通。訟得理，病即癒。\n【解】改弦易轍，自立門戶。歷經艱辛，終將迎來康莊大道。"},
+        {i:41, t:"中吉", p:"自南自北自東西\n欲到天涯誰作梯\n遇鼠逢牛三弄笛\n好將名姓榜頭題", e:"名利有，待子丑。訟宜解，病漸癒。\n【解】四處奔波，尋找出路。遇子丑年月，機會降臨，金榜題名。"},
+        {i:42, t:"中平", p:"我曾許汝事和諧\n誰料修為果自乖\n但改新圖莫依舊\n營謀應得稱心懷", e:"名利有，改過吉。訟宜解，病早醫。\n【解】口是心非，自作自受。若能痛改前非，重新做人，尚有可為。"},
+        {i:43, t:"上吉", p:"一紙官書火急催\n扁舟速下浪如雷\n雖然目下多驚恐\n保得身全不染災", e:"名利有，驚無險。訟得理，病即癒。\n【解】情勢緊急，驚濤駭浪。雖有驚恐，終能化險為夷。"},
+        {i:44, t:"中平", p:"汝是人中最吉人\n誤為誤作損精神\n堅心一志更科第\n金榜題名天下聞", e:"名利有，志要堅。訟得理，病漸癒。\n【解】本是吉人，卻走錯方向。若能堅定志向，必能成名。"},
+        {i:45, t:"上吉", p:"好將心地力耕耘\n彼此山頭總是墳\n陰地不如心地好\n修為到底卻輸君", e:"名利有，德為先。訟宜解，病漸癒。\n【解】修身重於修墳。心地善良，積德行善，勝過尋求風水寶地。"},
+        {i:46, t:"中平", p:"君是山中萬戶侯\n信知騎馬勝騎牛\n今朝馬上看山色\n爭似騎牛得自由", e:"名利難，守舊吉。訟宜解，病早醫。\n【解】雖居高位，不如歸隱。追求名利，不如享受自由。"},
+        {i:47, t:"下下", p:"與君萬語復千言\n祗欲平和雪爾冤\n訟則終凶君記取\n試於清夜把心捫", e:"訟莫興，仇莫結。名利無，守舊吉。\n【解】冤家宜解不宜結。訴訟終究有害，應反省自身，以和為貴。"},
+        {i:48, t:"大吉", p:"登山涉水正天寒\n兄弟群行去路難\n幸遇中途誰是伴\n龍飛虎躍出深山", e:"名利有，遇貴人。訟得理，病即癒。\n【解】艱難險阻，兄弟同行。中途遇貴人相助，終能大展鴻圖。"},
+        {i:49, t:"下下", p:"彼此家居只一山\n如何似隔鬼門關\n日月如梭人易老\n許多勞碌不如閒", e:"名難成，利未就。婚不合，病難癒。\n【解】近在咫尺，卻如隔天涯。人生苦短，與其勞碌，不如清閒。"},
+        {i:50, t:"上吉", p:"人說今年勝去年\n也須步步要周旋\n一家和氣多生福\n萋菲讒言莫聽偏", e:"名利有，家和吉。訟得理，病即癒。\n【解】運勢一年比一年好。家和萬事興，勿聽信小人讒言。"},
+        {i:51, t:"大吉", p:"君今百事且隨緣\n水到渠成聽自然\n莫嘆年來不如意\n喜逢新運稱心田", e:"名利有，時運至。訟得理，病即癒。\n【解】順其自然，勿強求。時來運轉，過去的不如意將一掃而空。"},
+        {i:52, t:"下下", p:"兀坐幽居嘆寂寥\n孤燈掩映度良宵\n萬金忽報秋光好\n活計樽前酒一瓢", e:"名難成，利未通。婚不合，病憂凶。\n【解】孤獨寂寞，虛度良宵。雖有短暫好景，終究是借酒澆愁。"},
+        {i:53, t:"下下", p:"今朝心事一磋砣\n路遠淵深欲渡河\n焦尾桐絃彈不響\n更深猶聽這漁歌", e:"名難成，利未就。婚不合，病難癒。\n【解】心事重重，進退兩難。知音難尋，徒勞無功。"},
+        {i:54, t:"中平", p:"萬人叢裏逞英豪\n便欲飛身試釣鰲\n展碎心機終是錯\n這回依舊把竿拋", e:"名利無，訟莫爭。病難癒，婚難成。\n【解】想在人群中出頭，卻用錯心機。費盡心力，終究是一場空。"},
+        {i:55, t:"中平", p:"勤耕力作莫磋砣\n衣食隨時安分過\n縱使經商收倍利\n不如逐歲廩禾多", e:"名利無，守舊吉。訟宜解，病早醫。\n【解】勤勞耕作，安分守己。經商雖利，不如務農實在。"},
+        {i:56, t:"下下", p:"心頭理曲強詞遮\n直欲欺官沒奈何\n一紙公文書降下\n教君溝壑也難過", e:"訟遭刑，病憂凶。名利無，婚難成。\n【解】理虧心虛，強詞奪理。官司敗訴，難逃法網。"},
+        {i:57, t:"中吉", p:"事端百出慮雖長\n莫聽人言自主張\n一著仙機君記取\n紛紛鬧裏更思量", e:"名利有，主意定。訟得理，病漸癒。\n【解】世事紛擾，要有主見。掌握關鍵時機，在混亂中保持清醒。"},
+        {i:58, t:"上吉", p:"蘇秦三寸足平生\n富貴功名在此行\n更好修為陰騭事\n前程萬里自通亨", e:"名顯達，財利通。訟得理，病即癒。\n【解】憑藉口才與才華，必能求得富貴。若能多積陰德，前程更遠大。"},
+        {i:59, t:"中平", p:"門衰戶冷苦伶仃\n自嘆祈求不一靈\n幸有祖宗陰德在\n香煙未斷續螟蛉", e:"名利無，家道衰。病憂凶，婚難成。\n【解】家道中落，孤苦伶仃。幸祖德庇佑，尚有後嗣延續香火。"},
+        {i:60, t:"下下", p:"羨君兄弟好名聲\n只管謙撝莫自矜\n丹詔未下君莫問\n日邊消息已經沉", e:"名難成，利未就。婚不合，病難癒。\n【解】名聲雖好，切勿驕傲。功名未遂，消息沉寂。"},
+        {i:61, t:"中吉", p:"嘯聚山林兇惡儔\n善良無事苦煎憂\n主人大笑出門去\n不用干戈盜賊休", e:"名利有，驚無險。訟得理，病漸癒。\n【解】小人當道，良善受苦。幸有強者出面，化解危機。"},
+        {i:62, t:"中平", p:"百千奸惡苦為謀\n依舊依然無盡頭\n賴有神靈相保佑\n更能積德免強求", e:"名利無，訟莫爭。病難癒，婚難成。\n【解】奸惡之人，機關算盡亦無用。神靈保佑，積德可免災。"},
+        {i:63, t:"中吉", p:"曩時敗北且圖南\n筋力雖衰尚一堪\n欲識生前君大數\n前三三與後三三", e:"名利有，晚方成。訟宜解，病漸癒。\n【解】昔日失敗，今圖再起。雖年事漸高，仍有一搏之力。"},
+        {i:64, t:"下下", p:"吉席佳時良宴開\n皆談輻輳慶庭槐\n誰知樂極翻生悲\n斜照空猶轉復迴", e:"名難成，利未就。婚不合，病憂凶。\n【解】樂極生悲，好景不長。繁華過後，空餘夕陽。"},
+        {i:65, t:"上吉", p:"朔風凜凜正窮冬\n多羨門庭喜氣濃\n更入新春人事後\n衷言方得信先容", e:"名顯達，財利通。訟得理，病即癒。\n【解】寒冬過後，喜氣盈門。新春伊始，貴人引路，萬事亨通。"},
+        {i:66, t:"上吉", p:"耕耘只可在鄉邦\n何用求謀向外方\n見說今年新運好\n門闌喜氣事雙雙", e:"名利有，家和吉。訟得理，病即癒。\n【解】安居家鄉，不必遠求。今年運勢大好，喜事連連。"},
+        {i:67, t:"中平", p:"才發君心天已知\n何須問我決狐疑\n願子改圖從孝悌\n不愁家室不相宜", e:"名利無，改過吉。訟宜解，病早醫。\n【解】起心動念，上天皆知。改過向善，孝悌傳家，自能家和萬事興。"},
+        {i:68, t:"中吉", p:"南販珍珠北販鹽\n年來幾倍貨財添\n勸君止此求田舍\n心欲多時何日厭", e:"名利有，知足吉。訟宜解，病漸癒。\n【解】經商獲利，財富倍增。知足常樂，置產安居，勿貪得無厭。"},
+        {i:69, t:"上吉", p:"一朵蘭花發谷中\n異香清味太匆匆\n雖然無人見欣賞\n也是芬芳一國中", e:"名顯達，財利通。訟得理，病即癒。\n【解】孤芳自賞，才華出眾。雖暫時無人賞識，終會名揚天下。"},
+        {i:70, t:"下下", p:"雷雨風雲各有司\n至誠禱告莫生疑\n與君定約為霖日\n正是蘊隆中伏時", e:"名難成，利未就。婚不合，病難癒。\n【解】天候變化，各有主宰。誠心祈禱，等待時機。"},
+        {i:71, t:"中平", p:"喜鵲簷前報好音\n知君千里欲歸心\n繡幃重結鴛鴦帶\n葉落霜飛寒色侵", e:"名利無，婚難合。病難癒，訟莫爭。\n【解】喜鵲報喜，遊子歸心。但時節已晚，恐有波折。"},
+        {i:72, t:"中吉", p:"河渠傍路有高低\n可嘆長途日已西\n縱有榮華好時節\n直教震動暫時暉", e:"名利有，晚方成。訟宜解，病漸癒。\n【解】路途坎坷，時不我予。縱有榮華，也如曇花一現。"},
+        {i:73, t:"上吉", p:"憶昔蘭房分半釵\n而今忽把信音乖\n痴心指望成連理\n到底誰知事不諧", e:"名利無，婚難合。病難癒，訟莫爭。\n【解】昔日盟約，今已背棄。癡心妄想，終究成空。"},
+        {i:74, t:"上吉", p:"崔巍怪石立溪旁\n曾際風霜幾度狂\n更嘆世人空自苦\n誰知此石本來良", e:"名顯達，財利通。訟得理，病即癒。\n【解】歷經風霜，屹立不搖。世人不知其價值，實則美玉良材。"},
+        {i:75, t:"中吉", p:"生前結得好緣姻\n一笑相逢情自親\n相當人物無高下\n得意休論富與貧", e:"名利有，婚可合。訟得理，病漸癒。\n【解】前世結緣，今生相逢。門當戶對，不論貧富，情投意合。"},
+        {i:76, t:"中平", p:"三千法律八千文\n此事何知法更親\n莫謂科條俱不善\n試看條理自分明", e:"訟莫爭，名利無。病難癒，婚難成。\n【解】法律繁多，情理難分。勿以身試法，應循規蹈矩。"},
+        {i:77, t:"中平", p:"木有根荄水有源\n君當自此究其原\n莫隨道路人閒話\n訟脅終凶是至言", e:"名利無，訟莫爭。病難癒，婚難成。\n【解】追根究底，探求本源。勿信謠言，興訟必凶。"},
+        {i:78, t:"上吉", p:"家道豐腴自飽溫\n也須積德立家門\n更加一注修陰騭\n福祿兒孫只爾論", e:"名顯達，財利通。訟得理，病即癒。\n【解】家道富足，更需積德。修身行善，福澤子孫。"},
+        {i:79, t:"中吉", p:"乾亥來龍仔細看\n坎居午向自當安\n若移丑艮陰陽逆\n門戶凋零家道難", e:"名利有，宅運安。訟宜解，病漸癒。\n【解】風水地理，關係重大。順應自然，家道安康。"},
+        {i:80, t:"中吉", p:"一朝無事忽遭官\n也是門衰墳未安\n改換陰陽移禍福\n勸君莫作等閒看", e:"訟有憂，病未癒。財祿散，名未通。\n【解】無端惹禍，必有原因。應檢視陰陽宅地，尋求化解之道。"},
+        {i:81, t:"中平", p:"假君財物自當還\n謀賴心欺他自奸\n幸有高臺明月鏡\n請來對照破機關", e:"名利無，訟得理。病難癒，婚難成。\n【解】欠債還錢，天經地義。欺詐賴帳，終被識破。"},
+        {i:82, t:"上吉", p:"彼亦儔中一輩賢\n勸君特達與周旋\n此時賓主歡相會\n他日王侯卻並肩", e:"名顯達，財利通。訟得理，病即癒。\n【解】結交賢能，共謀大事。今日賓主，明日王侯。"},
+        {i:83, t:"下下", p:"隨分堂前赴粥饘\n何須妄想苦憂煎\n主張門戶誠難事\n百歲安閒得幾年", e:"名難成，利未就。婚不合，病難癒。\n【解】安分守己，隨遇而安。妄想強求，徒增煩惱。"},
+        {i:84, t:"下下", p:"個中事緒更紛然\n當局須知一著先\n退步著鞭秋後轉\n若逢此事早抽身", e:"名難成，利未就。婚不合，病憂凶。\n【解】局勢混亂，先發制人。若遇困境，儘早抽身。"},
+        {i:85, t:"中平", p:"一春風雨正瀟瀟\n千里行人去路遙\n移寡就多君得計\n如何歸路轉迢迢", e:"名利無，訟莫爭。病難癒，婚難成。\n【解】風雨阻路，行人艱難。貪多務得，反受其害。"},
+        {i:86, t:"上吉", p:"一舟行貨好招邀\n積少成多自富饒\n常把他人比自己\n管須日後勝今朝", e:"名顯達，財利通。訟得理，病即癒。\n【解】積少成多，循序漸進。推己及人，必能成功。"},
+        {i:87, t:"中平", p:"陰裏詳看怪爾曹\n舟中敵國笑中刀\n藩籬剖破渾無事\n一種天生惜羽毛", e:"名利無，訟莫爭。病難癒，婚難成。\n【解】人心險惡，笑裡藏刀。潔身自愛，防人之心不可無。"},
+        {i:88, t:"中吉", p:"且從門戶十分推\n轉動田疇總不宜\n更待秋風涼冷後\n好將新意改前為", e:"名利有，待秋來。訟宜解，病漸癒。\n【解】目前不宜變動，宜守成。待秋天過後，再圖新發展。"},
+        {i:89, t:"中吉", p:"樽前無事且高歌\n時未來時奈若何\n白馬渡江雖日暮\n虎頭城裏看巍峨", e:"名利有，待時至。訟宜解，病漸癒。\n【解】時運未到，且自高歌。待機而動，必有成就。"},
+        {i:90, t:"中平", p:"崆峒城裏事如麻\n無事如君有幾家\n勸汝不須勤致禱\n徒勞生事苦咨嗟", e:"名利無，訟莫爭。病難癒，婚難成。\n【解】世事如麻，紛擾不斷。安分守己，勿自尋煩惱。"},
+        {i:91, t:"上吉", p:"佛說淘沙始見金\n只緣君子不勞心\n榮華總得詩書效\n妙裏工夫仔細尋", e:"名顯達，財利通。訟得理，病即癒。\n【解】淘沙見金，功夫不負苦心人。榮華富貴，皆從勤苦中得來。"},
+        {i:92, t:"下下", p:"今年禾穀不如前\n物價喧騰倍百年\n災數流行多疫癘\n一陽復後始安全", e:"名難成，利未就。婚不合，病憂凶。\n【解】流年不利，災害頻仍。待冬至過後，方能轉危為安。"},
+        {i:93, t:"中平", p:"春來雨水太連綿\n入夏晴乾雨又愆\n節氣直交三伏候\n喜逢滂沛足田園", e:"名利無，守舊吉。訟宜解，病早醫。\n【解】風雨不調，旱澇不均。待時節交替，方能風調雨順。"},
+        {i:94, t:"下下", p:"君子莫體小人為\n事若差池惹是非\n琴鳴須用知音聽\n守常安靜得便宜", e:"名難成，利未就。婚不合，病憂凶。\n【解】君子勿學小人。明哲保身，安靜守常，可免是非。"},
+        {i:95, t:"中平", p:"知君袖裏有珍珠\n清夜沈吟意欲無\n若是高人親眼見\n便將好價取韞櫝", e:"名利無，待貴人。訟莫爭，病難癒。\n【解】懷才不遇，明珠暗投。待識貨者出現，方能展現價值。"},
+        {i:96, t:"上吉", p:"婚姻子息莫嫌遲\n但把精神仗佛持\n四十年前須報應\n功圓行滿有馨兒", e:"名顯達，財利通。訟得理，病即癒。\n【解】晚婚晚育，不必著急。誠心向佛，行善積德，終有回報。"},
+        {i:97, t:"中平", p:"五十功名心已灰\n那知富貴逼人來\n更行好事存方寸\n壽比南山金石臺", e:"名利有，晚方成。訟宜解，病漸癒。\n【解】早年不順，晚運亨通。富貴逼人，壽比南山。"},
+        {i:98, t:"中平", p:"經營百出費精神\n南北奔馳運未新\n玉兔交時當念福\n恰如枯木再逢春", e:"名利有，待兔年。訟宜解，病漸癒。\n【解】勞碌奔波，運勢未開。待兔年或卯月日，方能轉運。"},
+        {i:99, t:"上吉", p:"貴人遭遇水雲鄉\n冷淡交情滋味長\n黃閣開時延故客\n驊騮應得驟康莊", e:"名顯達，財利通。訟得理，病即癒。\n【解】貴人相遇，淡水之交。時來運轉，飛黃騰達。"},
+        {i:100, t:"上吉", p:"我本天仙雷雨師\n吉凶禍福我先知\n至誠禱告皆靈驗\n抽得終籤百事宜", e:"名顯達，財利通。訟得理，病即癒。\n【解】此籤百事皆吉。誠心祈禱，有求必應。"}
+    ];
+
+    const bucket = document.getElementById('bucket');
+    const modal = document.getElementById('resultModal');
+    const loadingText = document.getElementById('loadingText');
+    let isDrawing = false;
+
+    function startDrawing() {
+        if (isDrawing) return;
+        isDrawing = true;
+
+        bucket.classList.add('shaking');
+        loadingText.classList.add('loading-show');
+
+        if (navigator.vibrate) {
+            navigator.vibrate([100, 50, 100, 50, 100]);
+        }
+
+        setTimeout(() => {
+            bucket.classList.remove('shaking');
+            loadingText.classList.remove('loading-show');
+            showRandomFortune();
+            isDrawing = false;
+        }, 2000);
+    }
+
+    function showRandomFortune() {
+        const randomIndex = Math.floor(Math.random() * fortunesData.length);
+        const fortune = fortunesData[randomIndex];
+
+        document.getElementById('resTitle').innerText = "第" + fortune.i + "首";
+        document.getElementById('resType').innerText = fortune.t;
+        document.getElementById('resPoem').innerText = fortune.p;
+        document.getElementById('resExplain').innerText = fortune.e;
+
+        modal.style.display = 'flex';
+        setTimeout(() => {
+            modal.classList.add('show');
+        }, 10);
+    }
+
+    function closeModal() {
+        modal.classList.remove('show');
+        setTimeout(() => {
+            modal.style.display = 'none';
+        }, 300);
+    }
+</script>
+
+</body>
+</html>
